@@ -8,6 +8,8 @@ corresponding field in the UI.
 
 from __future__ import annotations
 
+import ipaddress
+import logging
 import os
 import secrets
 from pathlib import Path
@@ -149,5 +151,40 @@ _OIDC_ENV = {
     "groups_claim": "OIDC_GROUPS_CLAIM",
 }
 ENV_OIDC: dict[str, str] = {k: v for k, name in _OIDC_ENV.items() if (v := os.getenv(name, "").strip())}
+
+
+# ── Sign-in by a reverse proxy (see backend/proxyauth.py) ─────────────────────
+def _groups(name: str) -> frozenset[str]:
+    return frozenset(g.strip() for g in os.getenv(name, "").split(",") if g.strip())
+
+
+def parse_auth_peers(raw: str) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
+    """Addresses/CIDRs that may say who a visitor is. Bad entries are dropped; "everyone" is never accepted."""
+    nets = []
+    for item in (p.strip() for p in raw.split(",")):
+        if not item:
+            continue
+        try:
+            net = ipaddress.ip_network(item, strict=False)
+        except ValueError:
+            net = None
+        if net is None or net.prefixlen == 0:
+            logging.getLogger("otadeck").error("PROXY_AUTH_PEERS: ignoring %r", item)
+            continue
+        nets.append(net)
+    return tuple(nets)
+
+
+# Header with the user name, e.g. X-Organizr-User. Empty = off.
+PROXY_AUTH_USER_HEADER = os.getenv("PROXY_AUTH_USER_HEADER", "").strip()
+# Header with the group, e.g. X-Organizr-Group.
+PROXY_AUTH_GROUP_HEADER = os.getenv("PROXY_AUTH_GROUP_HEADER", "").strip()
+# Groups that become OTADeck admins; everyone else is a viewer.
+PROXY_AUTH_ADMIN_GROUPS = _groups("PROXY_AUTH_ADMIN_GROUPS")
+# When set, only these groups get in at all (on top of the proxy's own check).
+PROXY_AUTH_ALLOWED_GROUPS = _groups("PROXY_AUTH_ALLOWED_GROUPS")
+# IPs/CIDRs of the proxy, comma-separated. Needed: without it the headers are ignored.
+PROXY_AUTH_PEERS = parse_auth_peers(os.getenv("PROXY_AUTH_PEERS", ""))
+
 # Break-glass: always show the password form on the sign-in page, even if an admin chose to hide it.
 LOCAL_LOGIN = _bool("LOCAL_LOGIN")

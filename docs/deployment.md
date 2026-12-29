@@ -134,6 +134,23 @@ everyone. Trusting everything (`*`) would let any client fake its IP and dodge t
 
 The proxy must set `X-Forwarded-For` itself (Caddy, Traefik and the nginx example do).
 
+### Sign-in by the reverse proxy
+
+If your proxy already checks who a visitor is (for example Organizr through Traefik's `forwardAuth`), OTADeck can take
+the name from request headers instead of asking again. Off by default.
+
+| Variable | Example | Meaning |
+| --- | --- | --- |
+| `PROXY_AUTH_USER_HEADER` | `X-Organizr-User` | Header with the user name |
+| `PROXY_AUTH_GROUP_HEADER` | `X-Organizr-Group` | Header with the group |
+| `PROXY_AUTH_ADMIN_GROUPS` | `0` | Groups that become admins; everyone else is a viewer |
+| `PROXY_AUTH_ALLOWED_GROUPS` | `0,1,2,3` | Optional: only these groups get in |
+| `PROXY_AUTH_PEERS` | `10.50.0.0/16` | Required: addresses of the proxy itself. "Everyone" is not accepted |
+
+The proxy must check **every** route to OTADeck and must drop these headers when a visitor sends them; Traefik does so
+for the headers listed in `authResponseHeaders`. Let nobody but the proxy connect from `PROXY_AUTH_PEERS` (in
+Kubernetes: a NetworkPolicy). A request from the proxy without a name is refused.
+
 ## Security notes
 
 - Change the default password (you're forced to on first login) or set `ADMIN_PASSWORD`.

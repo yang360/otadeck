@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import secrets
 import time
 from collections import defaultdict, deque
@@ -20,6 +21,8 @@ from backend.database import get_db
 from backend.models import User
 from backend.permissions import ADMIN, VIEW_AS_ROLES, Principal, guest_principal, principal_for
 from backend.settings_store import guest_state, require_2fa_for_admins
+
+audit_logger = logging.getLogger("otadeck.audit")
 
 JWT_ALGORITHM = "HS256"
 # Cookie name used before per-instance names; still accepted so upgrading doesn't sign anyone out.
@@ -258,16 +261,28 @@ async def _resolve_guest(claims: dict[str, Any], request: Request, db: AsyncSess
     return guest_principal(guest_id, _client_ip(request))
 
 
-async def _ha_session(request: Request, db: AsyncSession) -> tuple[User, str | None, str] | None:
-    """Home Assistant Ingress sign-in: (user, view_as, HA user id), or None when the request isn't a trusted one.
+async def _header_session(request: Request, db: AsyncSession) -> tuple[User, str | None, str] | None:
+    """Sign-in by Home Assistant Ingress or an authenticating reverse proxy: (user, view_as, external user id), or
+    None when the request isn't a trusted one.
 
     The headers (not a cookie) say who it is on every request; a cookie only remembers an admin's "view as"."""
     from backend import homeassistant as ha
+    from backend import proxyauth
 
+    try:
+        proxied = proxyauth.identity(request)
+    except proxyauth.Refused as exc:
+        audit_logger.warning("proxy sign-in refused: %s", exc)
+        raise _unauthorized()
+    if proxied is not None:
+        return await _with_view_as(request, await proxyauth.sign_in(db, proxied), proxied.session_id)
     who = ha.identity(request)
     if who is None:
         return None
-    user = await ha.sign_in(db, who)
+    return await _with_view_as(request, await ha.sign_in(db, who), who.id)
+
+
+async def _with_view_as(request: Request, user: User | None, external_id: str) -> tuple[User, str | None, str]:
     if user is None:
         raise _unauthorized()  # disabled in OTADeck
     view_as = None
@@ -275,15 +290,15 @@ async def _ha_session(request: Request, db: AsyncSession) -> tuple[User, str | N
         claims = _claims(request)
     except HTTPException:
         claims = {}
-    if claims.get("ha") == who.id and claims.get("kind") in (None, "user"):
+    if claims.get("ha") == external_id and claims.get("kind") in (None, "user"):
         view_as = claims.get("view_as")
         if view_as is not None and (view_as not in VIEW_AS_ROLES or not user.is_admin):
             view_as = None
-    return user, view_as, who.id
+    return user, view_as, external_id
 
 
 async def _resolve(request: Request, db: AsyncSession) -> tuple[User, str | None]:
-    session = await _ha_session(request, db)
+    session = await _header_session(request, db)
     if session:
         return session[0], session[1]
     claims = _claims(request)
@@ -299,9 +314,9 @@ async def get_current_user(request: Request, db: AsyncSession = Depends(get_db))
 
 async def get_principal(request: Request, db: AsyncSession = Depends(get_db)) -> Principal:
     """Resolve the session by its `kind` claim: signed-in user (default) or guest. Phase 5 adds 'display' here."""
-    session = await _ha_session(request, db)
+    session = await _header_session(request, db)
     if session:
-        principal = principal_for(session[0], session[1], sso=True)  # Home Assistant did the sign-in: no 2FA prompt
+        principal = principal_for(session[0], session[1], sso=True)  # signed in elsewhere: no 2FA prompt
         principal.ha_id = session[2]
         return principal
     claims = _claims(request)

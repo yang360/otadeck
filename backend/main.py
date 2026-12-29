@@ -111,6 +111,14 @@ async def lifespan(app: FastAPI):
     app.state.streams.start_reaper()
     if config.HA_MODE:
         logger.info("Home Assistant app mode (admins: %s)", ", ".join(config.HA_ADMINS) or "none listed")
+    if config.PROXY_AUTH_USER_HEADER and config.PROXY_AUTH_PEERS:
+        logger.info(
+            "Sign-in by reverse proxy: header %s, from %s",
+            config.PROXY_AUTH_USER_HEADER,
+            ", ".join(map(str, config.PROXY_AUTH_PEERS)),
+        )
+    elif config.PROXY_AUTH_USER_HEADER:
+        logger.error("PROXY_AUTH_USER_HEADER is set without valid PROXY_AUTH_PEERS: sign-in by proxy is OFF")
     logger.info("OTADeck %s started", config.VERSION)
     yield
     await app.state.streams.shutdown()
