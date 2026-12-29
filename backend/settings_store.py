@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend import config
 from backend.models import Setting
 
-QUALITIES = ("low", "medium", "high")
+QUALITIES = ("low", "medium", "high", "sports")
 MAX_DEVICES = 16
 
 _HOST_RE = re.compile(r"^[A-Za-z0-9._-]+$")

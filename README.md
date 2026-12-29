@@ -206,6 +206,7 @@ and watch live TV, the guide and your favorites, on hotel Wi-Fi or mobile data.
    | Low | 360p | 0.4 GB |
    | Medium | 540p | 0.9 GB |
    | High | 720p | 1.6 GB |
+   | Sports | 720p, 60 fps | 2.8 GB |
 
    Settings → Playback is remembered per device, so your phone can use Low while the TV at
    home stays on High.
@@ -232,7 +233,7 @@ Everything is optional. Settings marked ⚙️ can also be changed from the admi
 | `HDHOMERUN_PORT` ⚙️ | `80` | HTTP port for list entries without one |
 | `MAX_STREAMS` ⚙️ | no cap | Optional cap on tuners OTADeck may use, for everyone combined (1–32). By default it may use every tuner of the reachable devices. Viewers of the same channel share one tuner |
 | `MAX_TRANSCODES` | auto | Max ffmpeg transcodes running at once (shared HLS encoders + transcoded M3U streams). Auto = one per tuner, so every tuner can be watched in a browser; set a number to protect a small CPU, `0` = unlimited. When full, a new viewer joins the channel's existing encoder at another quality if there is one, otherwise gets "The server is busy" |
-| `DEFAULT_QUALITY` ⚙️ | `medium` | `low` 360p · `medium` 540p · `high` 720p |
+| `DEFAULT_QUALITY` ⚙️ | `medium` | `low` 360p · `medium` 540p · `high` 720p · `sports` 720p at 60 fps |
 | `ADMIN_USERNAME` | `admin` | Name of the first admin account |
 | `ADMIN_PASSWORD` | — | Its password. If unset, it's `admin`, shown on the login page until changed, and must be changed at first login |
 | `COOKIE_SECURE` | `false` | Set `true` when served over HTTPS |

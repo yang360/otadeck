@@ -38,8 +38,8 @@ interface Props {
 
 type View = 'main' | 'quality' | 'audio' | 'captions' | 'move'
 
-export const QUALITY_LABEL: Record<Quality, string> = { low: 'Low · 360p', medium: 'Medium · 540p', high: 'High · 720p' }
-const QUALITIES: Quality[] = ['low', 'medium', 'high']
+export const QUALITY_LABEL: Record<Quality, string> = { low: 'Low · 360p', medium: 'Medium · 540p', high: 'High · 720p', sports: 'Sports · 720p60' }
+const QUALITIES: Quality[] = ['low', 'medium', 'high', 'sports']
 
 /** The gear menu of a tile: a popover above the button, or a bottom sheet on phones. */
 export function TileMenu(p: Props) {

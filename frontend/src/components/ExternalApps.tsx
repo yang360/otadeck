@@ -4,13 +4,14 @@ import { api, PlaylistInfo } from '../api'
 import { useTv } from '../store/tv'
 import { CopyField } from './CopyField'
 
-type LinkQuality = 'source' | 'low' | 'medium' | 'high'
+type LinkQuality = 'source' | 'low' | 'medium' | 'high' | 'sports'
 
 const QUALITY_OPTIONS: { value: LinkQuality; label: string }[] = [
   { value: 'source', label: 'Original (no transcoding, best on your home network)' },
   { value: 'low', label: 'Low · 360p (phones, remote)' },
   { value: 'medium', label: 'Medium · 540p' },
   { value: 'high', label: 'High · 720p' },
+  { value: 'sports', label: 'Sports · 720p60 (smooth motion)' },
 ]
 
 /** M3U playlists, XMLTV guide and per-channel stream links for VLC, Kodi,

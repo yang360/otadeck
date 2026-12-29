@@ -64,12 +64,25 @@ class QualityProfile:
     max_height: int
     video_bitrate: str
     max_fps: int = 30
+    # Double-rate: 59.94 fps, and one picture per interlaced field instead of per frame, so 1080i sports move as
+    # smoothly as 720p60 ones. Costs roughly 1.7x the CPU of the same height at 30 fps.
+    smooth: bool = False
+
+    @property
+    def fps(self) -> str:
+        """Output rate for ffmpeg. Broadcast "60" is really 60000/1001; a flat 60 would repeat a frame every 17 s."""
+        return "60000/1001" if self.smooth else str(self.max_fps)
+
+    @property
+    def deinterlace(self) -> str:
+        return "send_field" if self.smooth else "send_frame"
 
 
 QUALITY_PROFILES: dict[str, QualityProfile] = {
     "low": QualityProfile("low", 360, "800k"),
     "medium": QualityProfile("medium", 540, "1800k"),
     "high": QualityProfile("high", 720, "3500k"),
+    "sports": QualityProfile("sports", 720, "6000k", max_fps=60, smooth=True),
 }
 
 
@@ -153,10 +166,10 @@ def build_ffmpeg_cmd(
     vf = ",".join(
         [
             # Broadcast TV is usually 1080i/480i: deinterlace only interlaced frames.
-            "yadif=mode=send_frame:parity=auto:deint=interlaced",
+            f"yadif=mode={q.deinterlace}:parity=auto:deint=interlaced",
             # Downscale only — never upscale SD channels.
             rf"scale=w=-2:h=min(ih\,{q.max_height})",
-            f"fps={q.max_fps}",
+            f"fps={q.fps}",
             "format=yuv420p",
         ]
     )
@@ -1243,7 +1256,7 @@ class StreamManager:
 
     def _alt_encoder(self, channel: str, quality: str) -> HlsEncoder | None:
         """A running encoder of this channel at another quality, the closest to the one wanted."""
-        want = QUALITY_PROFILES[quality].max_height
+        want = QUALITY_PROFILES[quality]
         alts = [
             e
             for (c, _q), e in self.encoders.items()
@@ -1253,7 +1266,11 @@ class StreamManager:
             return None
         return min(
             alts,
-            key=lambda e: (abs(QUALITY_PROFILES[e.quality].max_height - want), -QUALITY_PROFILES[e.quality].max_height),
+            key=lambda e: (
+                abs(QUALITY_PROFILES[e.quality].max_height - want.max_height),
+                -QUALITY_PROFILES[e.quality].max_height,
+                abs(QUALITY_PROFILES[e.quality].max_fps - want.max_fps),
+            ),
         )
 
     async def _free_transcode_slot(self) -> bool:

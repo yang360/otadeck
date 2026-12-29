@@ -45,7 +45,7 @@ import { SignInSection } from '../components/SignIn'
 import { withBase } from '../base'
 import { LANGUAGES } from '../lib/lang'
 
-const QUALITY_LABEL: Record<Quality, string> = { low: 'Low · 360p', medium: 'Medium · 540p', high: 'High · 720p' }
+const QUALITY_LABEL: Record<Quality, string> = { low: 'Low · 360p', medium: 'Medium · 540p', high: 'High · 720p', sports: 'Sports · 720p60' }
 
 type SectionId = 'account' | 'playback' | 'appearance' | 'apps' | 'updates' | 'backup' | 'device' | 'streams' | 'users' | 'signin'
 

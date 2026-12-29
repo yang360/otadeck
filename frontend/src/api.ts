@@ -61,7 +61,7 @@ export interface ConfigImportResult {
 export type Role = 'admin' | 'viewer'
 export type ViewAsRole = 'viewer' | 'guest'
 export type Permission = 'watch' | 'favorites' | 'playlists' | 'streams' | 'account' | 'preferences' | 'device_info' | 'admin'
-export type Quality = 'low' | 'medium' | 'high'
+export type Quality = 'low' | 'medium' | 'high' | 'sports'
 
 export interface User {
   /** null for a guest session (no account) */

@@ -9,6 +9,7 @@ import pytest
 from backend.deps import get_device
 from backend.hdhomerun.client import HDHomeRunClient
 from backend.hdhomerun.streams import (
+    QUALITY_PROFILES,
     ChannelSource,
     StreamLimitError,
     StreamManager,
@@ -89,6 +90,30 @@ def test_ffmpeg_cmd_profiles(tmp_path: Path):
     assert "libx264" in cmd and "aac" in cmd and "hls" in cmd
     # unknown quality falls back to medium
     assert r"min(ih\,540)" in " ".join(build_ffmpeg_cmd("ffmpeg", tmp_path, "ultra"))
+
+
+def test_ffmpeg_cmd_sports_is_double_rate(tmp_path: Path):
+    cmd = build_ffmpeg_cmd("ffmpeg", tmp_path, "sports")
+    vf = cmd[cmd.index("-vf") + 1]
+    assert "yadif=mode=send_field:" in vf  # both fields of 1080i, not the same frame twice
+    assert "fps=60000/1001" in vf and r"min(ih\,720)" in vf
+    assert cmd[cmd.index("-b:v") + 1] == "6000k"
+    assert cmd[cmd.index("-g") + 1] == cmd[cmd.index("-keyint_min") + 1] == "120"  # still one keyframe per segment
+
+
+@pytest.mark.parametrize("quality", ["low", "medium", "high"])
+def test_ffmpeg_cmd_other_qualities_stay_at_30(tmp_path: Path, quality):
+    cmd = build_ffmpeg_cmd("ffmpeg", tmp_path, quality)
+    vf = cmd[cmd.index("-vf") + 1]
+    assert "yadif=mode=send_frame:" in vf and "fps=30," in vf
+    assert cmd[cmd.index("-g") + 1] == "60"
+
+
+def test_quality_names_agree():
+    """The settings, the Home Assistant options and the encoder must know the same levels."""
+    from backend import ha_options, settings_store
+
+    assert set(settings_store.QUALITIES) == set(ha_options.QUALITIES) == set(QUALITY_PROFILES)
 
 
 def test_ffmpeg_cmd_mpegts_output():
@@ -914,6 +939,17 @@ async def test_budget_second_quality_joins_existing_encoder(tmp_path):
     with pytest.raises(StreamLimitError, match="The server is busy"):
         await m.start(**join_kw("2", "low", "carol"))
     assert "2" not in m.sources  # nothing was opened for the refused viewer
+    await m.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_budget_same_height_prefers_the_closer_frame_rate(tmp_path):
+    up = FakeUpstream()
+    m = make_manager(tmp_path, up, max_transcodes=2)
+    await m.start(**join_kw("1", "sports", "alice"))
+    await m.start(**join_kw("1", "high", "bob"))
+    c = await m.start(**join_kw("1", "low", "carol"))  # both are 720p: the lighter one
+    assert c.quality == "high"
     await m.shutdown()
 
 

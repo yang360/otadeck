@@ -331,8 +331,8 @@ const TOPICS: Topic[] = [
           your router or firewall works just as well (many routers have one built in).
         </Q>
         <Q q="How much data does it use?">
-          About 0.4 GB per hour at <Key>Low · 360p</Key>, 0.9 GB at <Key>Medium · 540p</Key> and 1.6 GB at{' '}
-          <Key>High · 720p</Key>. Pick it in{' '}
+          About 0.4 GB per hour at <Key>Low · 360p</Key>, 0.9 GB at <Key>Medium · 540p</Key>, 1.6 GB at{' '}
+          <Key>High · 720p</Key> and 2.8 GB at <Key>Sports · 720p60</Key>. Pick it in{' '}
           <Link className="text-accent hover:underline" to="/settings/playback">
             Settings → Playback
           </Link>

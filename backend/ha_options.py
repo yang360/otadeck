@@ -16,7 +16,7 @@ from pathlib import Path
 
 logger = logging.getLogger("otadeck")
 
-QUALITIES = ("low", "medium", "high")
+QUALITIES = ("low", "medium", "high", "sports")
 LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 MAX_TUNERS_CEILING = 32
 
